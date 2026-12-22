@@ -27,16 +27,11 @@ jobs:
           repository: sonicretro/s1disasm
           path: s1disasm
 
-      - name: Förbered byggverktyg
-        working-directory: s2disasm
+      - name: Installera Lua och byggverktyg
         run: |
-          chmod +x build.sh
-          chmod +x build_tools/Linux-x86_64/* || true
-          if [ ! -f build_tools/Linux-x86_64/s2p2bin ]; then
-            mkdir -p build_tools/Linux-x86_64
-            gcc -O2 -o build_tools/Linux-x86_64/s2p2bin build_source/s2p2bin.c build_source/lzss.c build_source/kosinski.c -Ibuild_source
-            gcc -O2 -o build_tools/Linux-x86_64/fixpointer build_source/fixpointer.c
-          fi
+          sudo apt-get update
+          sudo apt-get install -y lua5.3 build-essential python3
+          chmod +x s2disasm/build_tools/Linux-x86_64/* || true
 
       - name: Kör konvertering och patcha källkoden
         run: |
@@ -45,7 +40,7 @@ jobs:
       - name: Kompilera s1-s2mix.bin
         working-directory: s2disasm
         run: |
-          ./build.sh
+          lua5.3 build.lua
           mv s2built.bin s1-s2mix.bin
 
       - name: Ladda upp färdig ROM
