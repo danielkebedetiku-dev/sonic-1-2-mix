@@ -1,4 +1,4 @@
-shutil
+import os, shutil
 
 S1, S2 = "s1disasm", "s2disasm"
 OUT = os.path.join(S2, "s1_converted")
