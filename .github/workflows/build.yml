@@ -27,25 +27,16 @@ jobs:
           repository: sonicretro/s1disasm
           path: s1disasm
 
-      - name: Installera byggverktyg och AS-assembler
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential git python3 wget
-          wget -q http://rwth-aachen.de
-          tar -xzf asl-current.tar.gz
-          cd asl-current
-          cp Makefile.def-samples/Makefile.def-x86_64-unknown-linux Makefile.def
-          make -j$(nproc)
-          sudo make install
-          cd ..
-          rm -rf asl-current asl-current.tar.gz
-
-      - name: Bygg Sonic 2 Linux-verktyg
+      - name: Förbered byggverktyg
         working-directory: s2disasm
         run: |
-          mkdir -p build_tools/Linux-x86_64
-          gcc -O2 -o build_tools/Linux-x86_64/s2p2bin build_source/s2p2bin.c build_source/lzss.c build_source/kosinski.c -Ibuild_source
-          gcc -O2 -o build_tools/Linux-x86_64/fixpointer build_source/fixpointer.c
+          chmod +x build.sh
+          chmod +x build_tools/Linux-x86_64/* || true
+          if [ ! -f build_tools/Linux-x86_64/s2p2bin ]; then
+            mkdir -p build_tools/Linux-x86_64
+            gcc -O2 -o build_tools/Linux-x86_64/s2p2bin build_source/s2p2bin.c build_source/lzss.c build_source/kosinski.c -Ibuild_source
+            gcc -O2 -o build_tools/Linux-x86_64/fixpointer build_source/fixpointer.c
+          fi
 
       - name: Kör konvertering och patcha källkoden
         run: |
@@ -54,7 +45,6 @@ jobs:
       - name: Kompilera s1-s2mix.bin
         working-directory: s2disasm
         run: |
-          chmod +x build.sh
           ./build.sh
           mv s2built.bin s1-s2mix.bin
 
