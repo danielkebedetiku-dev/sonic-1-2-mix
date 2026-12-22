@@ -1,4 +1,4 @@
-import os, re, shutil
+import os, re, glob, shutil
 
 S1, S2 = "s1disasm", "s2disasm"
 OUT = os.path.join(S2, "s1_converted")
@@ -10,14 +10,18 @@ ZONES = [
 ]
 
 S1_MAP = {
-    0x01: ("ghz", "artnem/8x8 - GHZ1.nem", "map16/GHZ.eni", "map256/GHZ.kos", "palette/Green Hill Zone.bin", ["levels/ghz1.bin", "levels/ghz2.bin", "levels/ghz3.bin"]),
-    0x02: ("mz",  "artnem/8x8 - MZ.nem",   "map16/MZ.eni",  "map256/MZ.kos",  "palette/Marble Zone.bin",     ["levels/mz1.bin", "levels/mz2.bin", "levels/mz3.bin"]),
-    0x03: ("syz", "artnem/8x8 - SYZ.nem",  "map16/SYZ.eni", "map256/SYZ.kos", "palette/Spring Yard Zone.bin",["levels/syz1.bin", "levels/syz2.bin", "levels/syz3.bin"]),
-    0x08: ("lz",  "artnem/8x8 - LZ.nem",   "map16/LZ.eni",  "map256/LZ.kos",  "palette/Labyrinth Zone.bin",  ["levels/lz1.bin", "levels/lz2.bin", "levels/lz3.bin"]),
-    0x09: ("slz", "artnem/8x8 - SLZ.nem",  "map16/SLZ.eni", "map256/SLZ.kos", "palette/Star Light Zone.bin", ["levels/slz1.bin", "levels/slz2.bin", "levels/slz3.bin"]),
-    0x11: ("sbz", "artnem/8x8 - SBZ.nem",  "map16/SBZ.eni", "map256/SBZ.kos", "palette/Scrap Brain Zone.bin",["levels/sbz1.bin", "levels/sbz2.bin", "levels/sbz3.bin"]),
-    0x12: ("fz",  "artnem/8x8 - SBZ.nem",  "map16/SBZ.eni", "map256/SBZ.kos", "palette/Scrap Brain Zone.bin",["levels/fz.bin"]),
+    0x01: ("ghz", "GHZ", "Green Hill",  ["ghz1", "ghz2", "ghz3"]),
+    0x02: ("mz",  "MZ",  "Marble",      ["mz1", "mz2", "mz3"]),
+    0x03: ("syz", "SYZ", "Spring Yard", ["syz1", "syz2", "syz3"]),
+    0x08: ("lz",  "LZ",  "Labyrinth",   ["lz1", "lz2", "lz3"]),
+    0x09: ("slz", "SLZ", "Star Light",  ["slz1", "slz2", "slz3"]),
+    0x11: ("sbz", "SBZ", "Scrap Brain", ["sbz1", "sbz2", "sbz3"]),
+    0x12: ("fz",  "SBZ", "Scrap Brain", ["fz"]),
 }
+
+def find_file(folder, prefix):
+    matches = sorted(glob.glob(os.path.join(S1, folder, f"{prefix}*")))
+    return matches[0] if matches else None
 
 def decomp_kos(data):
     out, pos = bytearray(), 0
@@ -73,6 +77,8 @@ def split_chunks(raw):
     return bytes(res)
 
 def conv_layout(raw):
+    if len(raw) < 4:
+        return bytes(128 * 16 * 2)
     w, h, grid = raw[0] + 1, raw[1] + 1, raw[2:]
     out = bytearray(128 * 16 * 2)
     for y in range(min(h, 8)):
@@ -84,21 +90,31 @@ def conv_layout(raw):
     return bytes(out)
 
 os.makedirs(OUT, exist_ok=True)
-for zid, (k, art, blk, chk, pal, lays) in S1_MAP.items():
-    for tag, rel in [("art", art), ("blk", blk), ("pal", pal)]:
+for zid, (k, up, palname, lays) in S1_MAP.items():
+    art_src = find_file("artnem", f"8x8 - {up}")
+    blk_src = find_file("map16", up)
+    pal_src = find_file("palette", palname) or find_file("pallet", palname)
+    for tag, src in [("art", art_src), ("blk", blk_src), ("pal", pal_src)]:
         dst = os.path.join(OUT, f"{k}_{tag}.bin")
-        p = os.path.join(S1, rel)
-        alt = os.path.join(S1, rel.replace("palette/", "pallet/"))
-        if os.path.exists(p): shutil.copy2(p, dst)
-        elif os.path.exists(alt): shutil.copy2(alt, dst)
+        if src and os.path.exists(src): shutil.copy2(src, dst)
         else: open(dst, "wb").write(b"\x00" * 96)
-    cp = os.path.join(S1, chk)
-    if os.path.exists(cp):
-        open(os.path.join(OUT, f"{k}_chk.kos"), "wb").write(comp_kos_raw(split_chunks(decomp_kos(open(cp, "rb").read()))))
+
+    chk_src = find_file("map256", up)
+    chk_dst = os.path.join(OUT, f"{k}_chk.kos")
+    if chk_src and os.path.exists(chk_src):
+        raw_c = open(chk_src, "rb").read()
+        if chk_src.endswith(".kos"): raw_c = decomp_kos(raw_c)
+        open(chk_dst, "wb").write(comp_kos_raw(split_chunks(raw_c)))
+    else:
+        open(chk_dst, "wb").write(comp_kos_raw(bytes(512)))
+
     for i, lp in enumerate(lays, 1):
-        full = os.path.join(S1, lp)
-        if os.path.exists(full):
-            open(os.path.join(OUT, f"{k}_lay{i}.kos"), "wb").write(comp_kos_raw(conv_layout(open(full, "rb").read())))
+        l_src = find_file("levels", lp)
+        l_dst = os.path.join(OUT, f"{k}_lay{i}.kos")
+        if l_src and os.path.exists(l_src):
+            open(l_dst, "wb").write(comp_kos_raw(conv_layout(open(l_src, "rb").read())))
+        else:
+            open(l_dst, "wb").write(comp_kos_raw(bytes(128 * 16 * 2)))
 
 acts = [(z, act) for z, cnt in ZONES for act in range(cnt)]
 asm = ["Custom_LevelOrder:"]
@@ -159,13 +175,13 @@ asm += [
     "\tmoveq\t#0,d2",
     ".actok:\tlsl.w\t#2,d2",
     "\tmovea.l\t(a0,d2.w),a1",
-    "\tlea\t($FFFF8000).l,a2",
+    "\tlea\t($FFFF8000).w,a2",
     "\tjsr\t(KosDec).l",
     ".not_s1:\trts",
     "S1_ZoneTable:",
 ]
 
-for zid, (k, art, blk, chk, pal, lays) in S1_MAP.items():
+for zid, (k, up, palname, lays) in S1_MAP.items():
     u = k.upper()
     l1 = f"Lay_S1_{u}1"
     l2 = f"Lay_S1_{u}2" if len(lays) >= 2 else l1
@@ -175,7 +191,7 @@ for zid, (k, art, blk, chk, pal, lays) in S1_MAP.items():
 
 asm.append("\tdc.w\t$FFFF\n")
 
-for zid, (k, art, blk, chk, pal, lays) in S1_MAP.items():
+for zid, (k, up, palname, lays) in S1_MAP.items():
     u = k.upper()
     asm += [
         f'ArtNem_S1_{u}:\tbinclude "s1_converted/{k}_art.bin"\n\teven',
