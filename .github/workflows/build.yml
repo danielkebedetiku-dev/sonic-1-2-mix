@@ -37,14 +37,14 @@ jobs:
         run: |
           python3 custom/convert.py
 
-      - name: Kompilera sonic super.bin
+      - name: Kompilera sonic_super.bin
         working-directory: s2disasm
         run: |
           lua5.3 build.lua
-          mv s2built.bin "sonic super.bin"
+          mv s2built.bin sonic_super.bin
 
       - name: Ladda upp färdig ROM
         uses: actions/upload-artifact@v4
         with:
           name: sonic-super-ROM
-          path: s2disasm/sonic super.bin
+          path: s2disasm/sonic_super.bin
