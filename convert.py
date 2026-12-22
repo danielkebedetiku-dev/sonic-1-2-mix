@@ -1,4 +1,4 @@
-import os, shutil
+shutil
 
 S1, S2 = "s1disasm", "s2disasm"
 OUT = os.path.join(S2, "s1_converted")
@@ -42,7 +42,6 @@ asm += [
     "\tcmpi.w\t#$FFFF,d2",
     "\tbeq.s\t.end",
     "\tmove.w\td2,(Current_ZoneAndAct).w",
-    "\tmove.w\td2,(Apparent_ZoneAndAct).w",
     "\trts",
     ".end:\tmove.b\t#GameModeID_EndingSequence,(Game_Mode).w",
     "\trts"
