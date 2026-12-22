@@ -55,14 +55,14 @@ if os.path.exists(cfile):
 s2file = os.path.join(S2, "s2.asm")
 code = open(s2file, encoding="utf-8", errors="ignore").read()
 
-# Ersätt ALLA nollställningar av Current_ZoneAndAct med Chemical Plant Zone ($0D00)
+# Ersätt clr.l (Current_ZoneAndAct).w vid titelscreen-start med Chemical Plant Zone ($0D00)
 code = re.sub(
-    r"clr\.w\s+\(Current_ZoneAndAct\)\.w",
-    "move.w\t#(chemical_plant_zone<<8)+0,(Current_ZoneAndAct).w",
+    r"clr\.l\s+\(Current_ZoneAndAct\)\.w",
+    "move.w\t#(chemical_plant_zone<<8)+0,(Current_ZoneAndAct).w\n\tmove.w\t#(chemical_plant_zone<<8)+0,(Apparent_ZoneAndAct).w",
     code
 )
 code = re.sub(
-    r"move\.w\s+#0,\(Current_ZoneAndAct\)\.w",
+    r"clr\.w\s+\(Current_ZoneAndAct\)\.w",
     "move.w\t#(chemical_plant_zone<<8)+0,(Current_ZoneAndAct).w",
     code
 )
