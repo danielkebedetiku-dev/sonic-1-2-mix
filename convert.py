@@ -42,7 +42,8 @@ def decomp_kos(data):
                     cnt = b3 + 1
                     off = (((b2 & 0xF8) << 5) | b1) - 0x2000
                 for _ in range(cnt):
-                    out.append(out[len(out) + off])
+                    idx = len(out) + off
+                    out.append(out[idx] if idx >= 0 else 0)
     return bytes(out)
 
 def comp_kos_raw(data):
@@ -136,7 +137,7 @@ asm += [
     "\tbmi.s\t.not_s1",
     "\tcmp.b\td0,d1",
     "\tbeq.s\t.found",
-    "\tlea\t16(a0),a0",
+    "\tlea\t20(a0),a0",
     "\tbra.s\t.zlp",
     ".found:",
     "\tmovea.l\t(a0)+,a1",
@@ -154,7 +155,7 @@ asm += [
     "\tmoveq\t#0,d2",
     ".actok:\tlsl.w\t#2,d2",
     "\tmovea.l\t(a0,d2.w),a1",
-    "\tlea\t($FFFF8000).w,a2",
+    "\tlea\t($FFFF8000).l,a2",
     "\tjsr\t(KosDec).l",
     ".not_s1:\trts",
     "S1_ZoneTable:",
@@ -186,17 +187,14 @@ open(os.path.join(OUT, "s1_mix.asm"), "w").write("\n".join(asm) + "\n")
 s2file = os.path.join(S2, "s2.asm")
 code = open(s2file, encoding="utf-8", errors="ignore").read()
 
-# 1. Ändra spelets namn i Mega Drive ROM-headern till "SONIC SUPER"
 code = re.sub(
     r'dc\.b\s+"SONIC THE\s+HEDGEHOG 2\s*"',
     'dc.b\t"SONIC SUPER                                     "',
     code
 )
 
-# 2. Tvinga Sonic Alone + Chemical Plant Zone vid start
 code = re.sub(r"(^Level:\s*$)", r"\1\n\tjsr\t(Force_StartConfig).l", code, count=1, flags=re.MULTILINE)
 
-# 3. Ta bort Options och 2P Mode från titelscreen
 code = re.sub(
     r"move\.b\t#1,\(Title_screen_option\)\.w",
     "move.b\t#0,(Title_screen_option).w\n\tmove.w\t#1,($FFFFFF70).w",
@@ -208,7 +206,6 @@ code = re.sub(
     code
 )
 
-# 4. Ladda Sonic 1-palett, chunks och layout efter Level_LoadLayout
 code = re.sub(
     r"(jsr\s+\(Level_LoadLayout\)\.l)",
     r"\1\n\tjsr\t(Load_S1ZoneAssets).l",
@@ -216,7 +213,6 @@ code = re.sub(
     count=1
 )
 
-# 5. Koppla in 18-zonersordningen vid LevelOrder
 code = re.sub(r"(lea\s+\(LevelOrder\)\.l,a1)", r"jsr\t(Get_NextCustomZone).l\n\trts\n\t\1", code, count=1)
 
 code = code.replace("EndOfRom:", '\tinclude "s1_converted/s1_mix.asm"\n\nEndOfRom:') if "EndOfRom:" in code else code + '\n\tinclude "s1_converted/s1_mix.asm"\n'
