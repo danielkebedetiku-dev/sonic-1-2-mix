@@ -1,4 +1,4 @@
-import os, shutil
+import os, re, shutil
 
 S1, S2 = "s1disasm", "s2disasm"
 OUT = os.path.join(S2, "s1_converted")
@@ -54,7 +54,18 @@ if os.path.exists(cfile):
 
 s2file = os.path.join(S2, "s2.asm")
 code = open(s2file, encoding="utf-8", errors="ignore").read()
-code = code.replace("move.w\t#(emerald_hill_zone<<8)+0,(Current_ZoneAndAct).w", "move.w\t#(chemical_plant_zone<<8)+0,(Current_ZoneAndAct).w")
+
+# Tvinga start i Chemical Plant Zone ($0D00) när man trycker Start på titelscreen
+code = re.sub(
+    r"(move\.b\t#GameModeID_Level,\(Game_Mode\)\.w)",
+    r"move.w\t#(chemical_plant_zone<<8)+0,(Current_ZoneAndAct).w\n\t\1",
+    code,
+    count=1
+)
+
+# Lås upp Level Select automatiskt (så du kan hoppa till valfri bana på titelscreen)
+code = code.replace("tst.b\t(Level_select_flag).w", "move.b\t#1,(Level_select_flag).w\n\ttst.b\t(Level_select_flag).w")
+
 code = code.replace("lea\t(LevelOrder).l,a1", "jsr\t(Get_NextCustomZone).l\n\t\trts\n\t\tlea\t(LevelOrder).l,a1")
 code = code.replace("EndOfRom:", '\tinclude "s1_converted/s1_mix.asm"\n\nEndOfRom:') if "EndOfRom:" in code else code + '\n\tinclude "s1_converted/s1_mix.asm"\n'
 open(s2file, "w", encoding="utf-8").write(code)
