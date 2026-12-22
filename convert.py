@@ -3,10 +3,27 @@ import os, re, glob, shutil
 S1, S2 = "s1disasm", "s2disasm"
 OUT = os.path.join(S2, "s1_converted")
 
+# Din exakta 18-zonersordning: (Zone ID, Antal akter)
 ZONES = [
-    (0x0D, 2), (0x07, 2), (0x09, 3), (0x11, 3), (0x00, 2), (0x0A, 2),
-    (0x08, 3), (0x04, 2), (0x05, 1), (0x10, 1), (0x03, 3), (0x0F, 2),
-    (0x12, 1), (0x02, 3), (0x0B, 2), (0x06, 1), (0x0E, 1), (0x01, 3), (0x0C, 2)
+    (0x0D, 2), # 1. Chemical Plant (Act 1-2)
+    (0x07, 2), # 2. Hill Top (Act 1-2)
+    (0x09, 3), # 3. Star Light (Act 1-3)
+    (0x11, 3), # 4. Scrap Brain (Act 1-3)
+    (0x00, 2), # 5. Emerald Hill (Act 1-2)
+    (0x0A, 2), # 6. Oil Ocean (Act 1-2)
+    (0x08, 3), # 7. Labyrinth (Act 1-3)
+    (0x04, 2), # 8. Metropolis (Act 1-2)
+    (0x05, 1), # 8b. Metropolis (Act 3)
+    (0x10, 1), # 9. Sky Chase
+    (0x03, 3), # 10. Spring Yard (Act 1-3)
+    (0x0F, 2), # 11. Aquatic Ruin (Act 1-2)
+    (0x12, 1), # 12. Final Zone
+    (0x02, 3), # 13. Marble (Act 1-3)
+    (0x0B, 2), # 14. Mystic Cave (Act 1-2)
+    (0x06, 1), # 15. Wing Fortress
+    (0x0E, 1), # 16. Death Egg
+    (0x01, 3), # 17. Green Hill (Act 1-3)
+    (0x0C, 2), # 18. Casino Night (Act 1-2)
 ]
 
 S1_MAP = {
@@ -146,6 +163,7 @@ asm += [
     "\tbeq.s\t.end",
     "\tmove.w\td2,($FFFFFE10).w",
     "\tmove.w\td2,($FFFFFE12).w",
+    "\tmove.b\t#1,($FFFFFE30).w",
     "\trts",
     ".end:\tmove.b\t#GameModeID_EndingSequence,(Game_Mode).w",
     "\trts",
@@ -213,7 +231,8 @@ code = re.sub(
     code
 )
 
-code = re.sub(r"(^Level:\s*$)", r"\1\n\tjsr\t(Force_StartConfig).l", code, count=1, flags=re.MULTILINE)
+code, n_lvl = re.subn(r"(^Level:\s*$)", r"\1\n\tjsr\t(Force_StartConfig).l", code, count=1, flags=re.MULTILINE)
+print("Patchade Level:", n_lvl)
 
 code = re.sub(
     r"move\.b\t#1,\(Title_screen_option\)\.w",
@@ -226,15 +245,23 @@ code = re.sub(
     code
 )
 
-code = re.sub(
+code, n_lay = re.subn(
     r"(jsr\s+\(Level_LoadLayout\)\.l)",
     r"\1\n\tjsr\t(Load_S1ZoneAssets).l",
     code,
     count=1
 )
+print("Patchade LoadLayout:", n_lay)
 
-code = re.sub(r"(lea\s+\(LevelOrder\)\.l,a1)", r"jsr\t(Get_NextCustomZone).l\n\trts\n\t\1", code, count=1)
+# Fånga alla namn för LevelOrder / Level_Order i s2disasm!
+code, n_ord = re.subn(
+    r"(lea\s+\(?Level_?Order\)?\.l,a1)",
+    r"jsr\t(Get_NextCustomZone).l\n\trts\n\t\1",
+    code,
+    count=1
+)
+print("Patchade Level_Order:", n_ord)
 
 code = code.replace("EndOfRom:", '\tinclude "s1_converted/s1_mix.asm"\n\nEndOfRom:') if "EndOfRom:" in code else code + '\n\tinclude "s1_converted/s1_mix.asm"\n'
 open(s2file, "w", encoding="utf-8").write(code)
-print("Klar! sonic super.bin med alla 18 zoner redo!")
+print("Klar! sonic_super.bin redo!")
