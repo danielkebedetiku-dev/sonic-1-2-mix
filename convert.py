@@ -5,7 +5,6 @@ S1_DIR = "s1disasm"
 S2_DIR = "s2disasm"
 OUT_DIR = os.path.join(S2_DIR, "s1_converted")
 
-# Din exakta ordning på alla 18 zoner: (Namn, Antal akter, S2 Zone ID)
 ZONE_SEQUENCE = [
     ("Chemical Plant", 2, 0x0D),
     ("Hill Top",       2, 0x07),
@@ -210,7 +209,7 @@ def convert_all_s1_assets():
                 with open(os.path.join(OUT_DIR, f"{key}{act_idx}_layout.kos"), "wb") as f:
                     f.write(kos_layout)
 
-        print(f"Konverterade & Kosinski-packade: {z['const']} (ID ${z['id']:02X})")
+        print(f"Konverterade: {z['const']} (ID ${z['id']:02X})")
 
 def generate_s1_data_includes():
     acts = []
@@ -276,16 +275,14 @@ def patch_s2_asm():
     const_path = os.path.join(S2_DIR, "s2.constants.asm")
     if os.path.exists(const_path):
         with open(const_path, "r", encoding="utf-8", errors="ignore") as f:
-            ctext = f.read()ctext += (
-"\n; --- Sonic 1 Zone IDs ---\n"
-"green_hill_zone =\t$01\n"
-"marble_zone =\t\t$02\n"
-"spring_yard_zone =\t$03\n"
-"labyrinth_zone =\t$08\n"
-"star_light_zone =\t$09\n"
-"scrap_brain_zone =\t$11\n"
-"final_zone =\t\t$12\n"
-)
+            ctext = f.read()
+        ctext += "\n; --- Sonic 1 Zone IDs ---\n"
+        ctext += "green_hill_zone =\t$01\n"ctext += "marble_zone =\t\t$02\n"
+ctext += "spring_yard_zone =\t$03\n"
+ctext += "labyrinth_zone =\t$08\n"
+ctext += "star_light_zone =\t$09\n"
+ctext += "scrap_brain_zone =\t$11\n"
+ctext += "final_zone =\t\t$12\n"
 with open(const_path, "w", encoding="utf-8") as f:
 f.write(ctext)
 s2_asm_path = os.path.join(S2_DIR, "s2.asm")
@@ -301,13 +298,11 @@ code = code.replace(
 old_next_level,
 "jsr\t(Get_NextCustomZone).l\n\t\trts\n\t\tlea\t(LevelOrder).l,a1"
 )
+include_line = '\tinclude "s1_converted/s1_mix_data.asm"\n'
 if "EndOfRom:" in code:
-code = code.replace(
-"EndOfRom:",
-"\tinclude "s1_converted/s1_mix_data.asm"\n\nEndOfRom:"
-)
+code = code.replace("EndOfRom:", include_line + "\nEndOfRom:")
 else:
-code += "\n\tinclude "s1_converted/s1_mix_data.asm"\n"
+code += "\n" + include_line
 with open(s2_asm_path, "w", encoding="utf-8") as f:
 f.write(code)
 print("Patchade s2.asm!")
