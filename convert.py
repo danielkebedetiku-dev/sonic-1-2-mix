@@ -10,13 +10,13 @@ ZONES = [
 ]
 
 S1_MAP = {
-    0x01: ("ghz", "artnem/8x8 - GHZ1.nem", "map16/GHZ.eni", "map256/GHZ.kos", "pallet/Green Hill Zone.bin", ["levels/ghz1.bin", "levels/ghz2.bin", "levels/ghz3.bin"]),
-    0x02: ("mz",  "artnem/8x8 - MZ.nem",   "map16/MZ.eni",  "map256/MZ.kos",  "pallet/Marble Zone.bin",     ["levels/mz1.bin", "levels/mz2.bin", "levels/mz3.bin"]),
-    0x03: ("syz", "artnem/8x8 - SYZ.nem",  "map16/SYZ.eni", "map256/SYZ.kos", "pallet/Spring Yard Zone.bin",["levels/syz1.bin", "levels/syz2.bin", "levels/syz3.bin"]),
-    0x08: ("lz",  "artnem/8x8 - LZ.nem",   "map16/LZ.eni",  "map256/LZ.kos",  "pallet/Labyrinth Zone.bin",  ["levels/lz1.bin", "levels/lz2.bin", "levels/lz3.bin"]),
-    0x09: ("slz", "artnem/8x8 - SLZ.nem",  "map16/SLZ.eni", "map256/SLZ.kos", "pallet/Star Light Zone.bin", ["levels/slz1.bin", "levels/slz2.bin", "levels/slz3.bin"]),
-    0x11: ("sbz", "artnem/8x8 - SBZ.nem",  "map16/SBZ.eni", "map256/SBZ.kos", "pallet/Scrap Brain Zone.bin",["levels/sbz1.bin", "levels/sbz2.bin", "levels/sbz3.bin"]),
-    0x12: ("fz",  "artnem/8x8 - SBZ.nem",  "map16/SBZ.eni", "map256/SBZ.kos", "pallet/Scrap Brain Zone.bin",["levels/fz.bin"]),
+    0x01: ("ghz", "artnem/8x8 - GHZ1.nem", "map16/GHZ.eni", "map256/GHZ.kos", "palette/Green Hill Zone.bin", ["levels/ghz1.bin", "levels/ghz2.bin", "levels/ghz3.bin"]),
+    0x02: ("mz",  "artnem/8x8 - MZ.nem",   "map16/MZ.eni",  "map256/MZ.kos",  "palette/Marble Zone.bin",     ["levels/mz1.bin", "levels/mz2.bin", "levels/mz3.bin"]),
+    0x03: ("syz", "artnem/8x8 - SYZ.nem",  "map16/SYZ.eni", "map256/SYZ.kos", "palette/Spring Yard Zone.bin",["levels/syz1.bin", "levels/syz2.bin", "levels/syz3.bin"]),
+    0x08: ("lz",  "artnem/8x8 - LZ.nem",   "map16/LZ.eni",  "map256/LZ.kos",  "palette/Labyrinth Zone.bin",  ["levels/lz1.bin", "levels/lz2.bin", "levels/lz3.bin"]),
+    0x09: ("slz", "artnem/8x8 - SLZ.nem",  "map16/SLZ.eni", "map256/SLZ.kos", "palette/Star Light Zone.bin", ["levels/slz1.bin", "levels/slz2.bin", "levels/slz3.bin"]),
+    0x11: ("sbz", "artnem/8x8 - SBZ.nem",  "map16/SBZ.eni", "map256/SBZ.kos", "palette/Scrap Brain Zone.bin",["levels/sbz1.bin", "levels/sbz2.bin", "levels/sbz3.bin"]),
+    0x12: ("fz",  "artnem/8x8 - SBZ.nem",  "map16/SBZ.eni", "map256/SBZ.kos", "palette/Scrap Brain Zone.bin",["levels/fz.bin"]),
 }
 
 def decomp_kos(data):
@@ -86,8 +86,12 @@ def conv_layout(raw):
 os.makedirs(OUT, exist_ok=True)
 for zid, (k, art, blk, chk, pal, lays) in S1_MAP.items():
     for tag, rel in [("art", art), ("blk", blk), ("pal", pal)]:
+        dst = os.path.join(OUT, f"{k}_{tag}.bin")
         p = os.path.join(S1, rel)
-        if os.path.exists(p): shutil.copy2(p, os.path.join(OUT, f"{k}_{tag}.bin"))
+        alt = os.path.join(S1, rel.replace("palette/", "pallet/"))
+        if os.path.exists(p): shutil.copy2(p, dst)
+        elif os.path.exists(alt): shutil.copy2(alt, dst)
+        else: open(dst, "wb").write(b"\x00" * 96)
     cp = os.path.join(S1, chk)
     if os.path.exists(cp):
         open(os.path.join(OUT, f"{k}_chk.kos"), "wb").write(comp_kos_raw(split_chunks(decomp_kos(open(cp, "rb").read()))))
