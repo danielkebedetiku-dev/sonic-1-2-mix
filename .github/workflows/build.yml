@@ -1,4 +1,4 @@
-name: Build s1-s2mix ROM
+name: Build sonic super ROM
 
 on:
   push:
@@ -37,14 +37,14 @@ jobs:
         run: |
           python3 custom/convert.py
 
-      - name: Kompilera s1-s2mix.bin
+      - name: Kompilera sonic super.bin
         working-directory: s2disasm
         run: |
           lua5.3 build.lua
-          mv s2built.bin s1-s2mix.bin
+          mv s2built.bin "sonic super.bin"
 
       - name: Ladda upp färdig ROM
         uses: actions/upload-artifact@v4
         with:
-          name: s1-s2mix-ROM
-          path: s2disasm/s1-s2mix.bin
+          name: sonic-super-ROM
+          path: s2disasm/sonic super.bin
