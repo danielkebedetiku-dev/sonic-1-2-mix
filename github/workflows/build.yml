@@ -1,0 +1,65 @@
+name: Build s1-s2mix ROM
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Hämta ditt rena repo
+        uses: actions/checkout@v4
+        with:
+          path: custom
+
+      - name: Hämta Sonic 2 Disassembly
+        uses: actions/checkout@v4
+        with:
+          repository: sonicretro/s2disasm
+          path: s2disasm
+
+      - name: Hämta Sonic 1 Disassembly
+        uses: actions/checkout@v4
+        with:
+          repository: sonicretro/s1disasm
+          path: s1disasm
+
+      - name: Installera byggverktyg och AS-assembler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git python3 wget
+          wget -q http://rwth-aachen.de
+          tar -xzf asl-current.tar.gz
+          cd asl-current
+          cp Makefile.def-samples/Makefile.def-x86_64-unknown-linux Makefile.def
+          make -j$(nproc)
+          sudo make install
+          cd ..
+          rm -rf asl-current asl-current.tar.gz
+
+      - name: Bygg Sonic 2 Linux-verktyg
+        working-directory: s2disasm
+        run: |
+          mkdir -p build_tools/Linux-x86_64
+          gcc -O2 -o build_tools/Linux-x86_64/s2p2bin build_source/s2p2bin.c build_source/lzss.c build_source/kosinski.c -Ibuild_source
+          gcc -O2 -o build_tools/Linux-x86_64/fixpointer build_source/fixpointer.c
+
+      - name: Kör konvertering och patcha källkoden
+        run: |
+          python3 custom/convert.py
+
+      - name: Kompilera s1-s2mix.bin
+        working-directory: s2disasm
+        run: |
+          chmod +x build.sh
+          ./build.sh
+          mv s2built.bin s1-s2mix.bin
+
+      - name: Ladda upp färdig ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1-s2mix-ROM
+          path: s2disasm/s1-s2mix.bin
