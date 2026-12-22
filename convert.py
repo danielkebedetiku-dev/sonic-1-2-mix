@@ -30,9 +30,16 @@ for i, (cz, ca) in enumerate(acts):
 
 asm += [
     "\tdc.w\t$FFFF, $FFFF",
+    "Force_StartZone:",
+    "\ttst.b\t($FFFFFE50).w",
+    "\tbne.s\t.done",
+    "\tmove.b\t#1,($FFFFFE50).w",
+    "\tmove.w\t#$0D00,($FFFFFE10).w",
+    "\tmove.w\t#$0D00,($FFFFFE12).w",
+    ".done:\trts",
     "Get_NextCustomZone:",
     "\tlea\t(Custom_LevelOrder).l,a0",
-    "\tmove.w\t(Current_ZoneAndAct).w,d0",
+    "\tmove.w\t($FFFFFE10).w,d0",
     ".lp:\tmove.w\t(a0)+,d1",
     "\tcmpi.w\t#$FFFF,d1",
     "\tbeq.s\t.end",
@@ -41,35 +48,25 @@ asm += [
     "\tbne.s\t.lp",
     "\tcmpi.w\t#$FFFF,d2",
     "\tbeq.s\t.end",
-    "\tmove.w\td2,(Current_ZoneAndAct).w",
+    "\tmove.w\td2,($FFFFFE10).w",
+    "\tmove.w\td2,($FFFFFE12).w",
     "\trts",
     ".end:\tmove.b\t#GameModeID_EndingSequence,(Game_Mode).w",
     "\trts"
 ]
 open(os.path.join(OUT, "s1_mix.asm"), "w").write("\n".join(asm) + "\n")
 
-cfile = os.path.join(S2, "s2.constants.asm")
-if os.path.exists(cfile):
-    open(cfile, "a").write("\ngreen_hill_zone = $01\nmarble_zone = $02\nspring_yard_zone = $03\nlabyrinth_zone = $08\nstar_light_zone = $09\nscrap_brain_zone = $11\nfinal_zone = $12\n")
-
 s2file = os.path.join(S2, "s2.asm")
 code = open(s2file, encoding="utf-8", errors="ignore").read()
 
-# Ersätt clr.l (Current_ZoneAndAct).w vid titelscreen-start med Chemical Plant Zone ($0D00)
-code = re.sub(
-    r"clr\.l\s+\(Current_ZoneAndAct\)\.w",
-    "move.w\t#(chemical_plant_zone<<8)+0,(Current_ZoneAndAct).w\n\tmove.w\t#(chemical_plant_zone<<8)+0,(Apparent_ZoneAndAct).w",
-    code
-)
-code = re.sub(
-    r"clr\.w\s+\(Current_ZoneAndAct\)\.w",
-    "move.w\t#(chemical_plant_zone<<8)+0,(Current_ZoneAndAct).w",
-    code
-)
+# Injicera Force_StartZone rakt i början av Level:
+code, n1 = re.subn(r"(^Level:\s*$)", r"\1\n\tjsr\t(Force_StartZone).l", code, count=1, flags=re.MULTILINE)
+print("Patchade Level:", n1)
 
-# Lås upp Level Select automatiskt
-code = code.replace("tst.b\t(Level_select_flag).w", "move.b\t#1,(Level_select_flag).w\n\ttst.b\t(Level_select_flag).w")
-code = code.replace("lea\t(LevelOrder).l,a1", "jsr\t(Get_NextCustomZone).l\n\t\trts\n\t\tlea\t(LevelOrder).l,a1")
+# Koppla in Get_NextCustomZone vid LevelOrder
+code, n2 = re.subn(r"(lea\s+\(LevelOrder\)\.l,a1)", r"jsr\t(Get_NextCustomZone).l\n\trts\n\t\1", code, count=1)
+print("Patchade LevelOrder:", n2)
+
 code = code.replace("EndOfRom:", '\tinclude "s1_converted/s1_mix.asm"\n\nEndOfRom:') if "EndOfRom:" in code else code + '\n\tinclude "s1_converted/s1_mix.asm"\n'
 open(s2file, "w", encoding="utf-8").write(code)
 print("Klar!")
